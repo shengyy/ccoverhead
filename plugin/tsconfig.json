@@ -1,3 +1,4 @@
 {
+  // Loading --plugin-dir ./plugin in a signed-in session writes these types. validate and test do not.
   "extends": "./.claude-plugin/types/tsconfig.json"
 }

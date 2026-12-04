@@ -1,6 +1,3 @@
-// The band and the pane as element trees. The terminal draws text in a monospace font: block glyphs, each
-// multi-coloured span piece by piece. The other surfaces draw in a proportional font: rows spaced by `gap`,
-// trimmed text, and the graphic spans as Svg.
 import type { Elements } from 'claude-code'
 import type { OverheadTheme } from '../types'
 
@@ -14,7 +11,6 @@ type Term = Pick<Elements['terminal'], 'Box' | 'Text'>
 type AnimatedTerm = Term & Pick<Elements['terminal'], 'Client'>
 type Rich = Pick<Elements['desktop'], 'Box' | 'Text' | 'Svg'>
 
-// Spans as nested Text; one with no text draws nothing.
 function textRun({ Text }: Term, spans: Span[], key: string, theme: OverheadTheme) {
   return spans
     .filter(s => s.text)
@@ -36,7 +32,7 @@ function textRun({ Text }: Term, spans: Span[], key: string, theme: OverheadThem
     })
 }
 
-// Spans as a row's items: text trimmed, graphics as Svg.
+// Claude Code rejects Svg and Box children inside Text. Keep graphics and labels as siblings.
 function itemRun({ Box, Text, Svg }: Rich, spans: Span[], key: string, theme: OverheadTheme) {
   return items(spans).map((it, j) =>
     it.kind === 'graphic' ? (
@@ -52,7 +48,6 @@ function itemRun({ Box, Text, Svg }: Rich, spans: Span[], key: string, theme: Ov
   )
 }
 
-// The terminal's band: one line of text, cut at its end if it still does not fit.
 export function bandTerminal(els: AnimatedTerm, gs: Span[][], theme: OverheadTheme = 'dark') {
   const { Box, Text } = els
   return (
@@ -77,8 +72,7 @@ export function bandTerminal(els: AnimatedTerm, gs: Span[][], theme: OverheadThe
   )
 }
 
-// The band elsewhere: each group a row, a dim bar leading every group but the first so a wrapped line keeps
-// it with its group. A group never shrinks; a narrow window wraps whole groups onto the next line.
+// Keep the separator with its group when the proportional layout wraps.
 export function bandRich(els: Rich, gs: Span[][], theme: OverheadTheme = 'dark') {
   const { Box, Text } = els
   return (
@@ -93,7 +87,6 @@ export function bandRich(els: Rich, gs: Span[][], theme: OverheadTheme = 'dark')
   )
 }
 
-// The pane on the terminal: a bold heading per section, then lines of a fixed-width label and its spans.
 export function paneTerminal(els: Term, lines: PaneLine[], theme: OverheadTheme = 'dark') {
   const { Box, Text } = els
   return (
@@ -118,7 +111,6 @@ export function paneTerminal(els: Term, lines: PaneLine[], theme: OverheadTheme 
   )
 }
 
-// The pane elsewhere: the same sections, each line a row of items beside its label.
 export function paneRich(els: Rich, lines: PaneLine[], theme: OverheadTheme = 'dark') {
   const { Box, Text } = els
   return (

@@ -16,7 +16,6 @@ export function activityGlyphs(count: number, phase = 0): string {
   return ACTIVITY_FRAMES[phase % MASKS.length]!.repeat(activityCount(count))
 }
 
-// Script-free vector dots: each dot advances at the same step as the terminal glyph.
 export function activityBody(count: number): string {
   const dots = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]]
   const draw = (animated: boolean) => Array.from({ length: activityCount(count) }, (_, i) => dots.map(([x, y], bit) => {

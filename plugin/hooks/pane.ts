@@ -1,6 +1,3 @@
-// Pure formatting for the /ccoverhead pane: the detail the band has no room for, as headed sections of lines.
-// Each line is a label column and a run of spans, drawn like the band's (block glyphs on the terminal, Svg on
-// the surfaces with a proportional font).
 import type { OverheadAgent, OverheadBreakdown, OverheadCacheStats, OverheadCompaction, OverheadEffort } from '../types'
 import type { BandInput, Span } from './format'
 import { FALLBACK_WINDOW, bar, cacheLifetime, cacheStatus, dur, forecastBar, gainTier, gains, kshort, ktok, pctTier, sparkline, usd, validCost, weeklyWindow } from './format'
@@ -12,7 +9,6 @@ export type PaneInput = BandInput & {
   cacheStats: OverheadCacheStats
   agents: OverheadAgent[]
   breakdown: OverheadBreakdown | null
-  // The agent whose transcript is on screen, if any.
   viewing?: string
   limitsAt?: number | null
   sessionId?: string | null
@@ -22,11 +18,8 @@ export type PaneInput = BandInput & {
 // `end`: the label is a figure, right-aligned in its column; `nested`: the line belongs to the one above.
 export type PaneLine = { head: string } | { label: Span; spans: Span[]; end?: boolean; nested?: boolean; wrap?: boolean; gapBefore?: boolean }
 
-// Cells the label column takes on the terminal.
 export const LABEL = 12
-// A label cut to the column, leaving a cell before the figures.
 const clip = (name: string) => (name.length > LABEL - 1 ? `${name.slice(0, LABEL - 2)}…` : name)
-// MCP servers listed under the breakdown, the costliest first.
 const SERVERS = 5
 const line = (label: string | Span, ...spans: Span[]): PaneLine => ({ label: typeof label === 'string' ? { text: label } : label, spans })
 const figure = (label: Span, ...spans: Span[]): PaneLine => ({ label, spans, end: true })
@@ -74,7 +67,6 @@ function context(p: PaneInput): PaneLine[] {
   return out
 }
 
-// /context's local estimate by category, the largest first, with each one's share of what is in use.
 function breakdown(p: PaneInput): PaneLine[] {
   const b = p.breakdown
   if (!b || b.rows.length === 0) return []
@@ -94,7 +86,6 @@ function breakdown(p: PaneInput): PaneLine[] {
   return out
 }
 
-// The conversation's growth since its last compaction, and its last compactions as the sizes before and after.
 function growth(p: PaneInput): PaneLine[] {
   const window = p.ctx?.window ?? FALLBACK_WINDOW
   const out: PaneLine[] = [{ head: 'Growth' }]
@@ -136,7 +127,6 @@ function cache(p: PaneInput): PaneLine[] {
   return out
 }
 
-// Every reported window, with a labeled window-average projection only for fresh live readings.
 function quota(p: PaneInput): PaneLine[] {
   const out: PaneLine[] = [{ head: p.limitsLive ? 'Quota' : 'Quota, as an earlier session last saw it' }]
   const weekly = weeklyWindow(p.limits, p.model)

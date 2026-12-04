@@ -1,6 +1,3 @@
-// ccOverhead: the band above the Claude Code prompt and the /ccoverhead pane. The context window with where
-// auto-compaction runs, each turn's growth, the 5h/7d quota and prompt-cache warmth, on one safe-to-warning
-// colour scale. Reads only what the engine reports: no files, no processes, no network, no model requests.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionContextBreakdown, SessionContextUsage, SessionRateLimit, Timer } from 'claude-code'
 
@@ -11,7 +8,7 @@ import type { AgentView, BandInput } from './format'
 import { paneLines } from './pane'
 import { NO_CACHE_STATS, TIMELINE, addAgentStep, addCompaction, addSample, addStep, baseModel, clearRewrite, compacted, learnedTtl } from './track'
 
-// Session-long values the host keeps across a reload of this module.
+// State survives module reload. Render hooks subscribe on read and a write redraws them, so only event hooks write.
 const ctx = atom({ plugin: 'ccoverhead', key: 'ctx' } as const, null as OverheadCtx | null)
 const history = atom({ plugin: 'ccoverhead', key: 'history' } as const, [] as number[])
 const timeline = atom({ plugin: 'ccoverhead', key: 'timeline' } as const, [] as number[])
@@ -24,7 +21,6 @@ const cacheTtl = atom({ plugin: 'ccoverhead', key: 'cacheTtl' } as const, null a
 const cost = atom({ plugin: 'ccoverhead', key: 'cost' } as const, null as number | null)
 const turnCostBase = atom({ plugin: 'ccoverhead', key: 'turnCostBase' } as const, null as number | null)
 const turnCost = atom({ plugin: 'ccoverhead', key: 'turnCost' } as const, null as number | null)
-// null until the host's theme has been read; the band draws native colors meanwhile.
 const theme = atom({ plugin: 'ccoverhead', key: 'theme' } as const, null as OverheadTheme | null)
 const sessionId = atom({ plugin: 'ccoverhead', key: 'sessionId' } as const, null as string | null)
 const limitsAt = atom({ plugin: 'ccoverhead', key: 'limitsAt' } as const, null as number | null)
@@ -36,12 +32,11 @@ const breakdown = atom({ plugin: 'ccoverhead', key: 'breakdown' } as const, null
 
 // Countdowns are whole minutes; redraw often enough that they never lag by more than half of one.
 const TICK_MS = 30_000
-// The last live quota windows, shared with new sessions until they get their own reading.
+// Only quota persists across conversations. All other figures stay in session memory.
 const STORE_LIMITS = 'limits'
 // The pane's id and the command that opens it; named after the plugin, since a command has no plugin prefix.
 const PANE = 'ccoverhead'
-// Invalidates in-flight native reads on a conversation reset. This is cancellation bookkeeping;
-// all displayed values remain in the host's atoms.
+// Discard reads started before a conversation reset.
 let conversationRevision = 0
 
 export const register: Register = on => {
@@ -59,17 +54,15 @@ export const register: Register = on => {
     await readTheme($)
     await readActiveAgents($)
     await load($).catch(() => undefined)
-    // A host that registers no commands still draws the band.
     try {
       await $.command.register({ name: PANE, description: 'Show the context, growth, cache and quota in detail' })
     } catch {
-      // no pane command
+      // Register last. A host without command support must still get its redraw timer.
     }
     return result
   })
 
-  // /clear, /resume and /branch start another conversation with no new session.start: the old
-  // one's context, breakdown, growth, cache and subagents no longer apply, the account's quota still does.
+  // session.start runs on plugin load. /clear, resume (including process startup) and fork arrive here instead (2.1.288–289).
   on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
     // Return the chain's answer directly; refreshing our figures cannot change its first message.
     try {
@@ -82,8 +75,7 @@ export const register: Register = on => {
     }
   })
 
-  // After each turn, and whenever a quota window moves a point. A reading that says the windows changed is
-  // taken even when it is empty: a window withdrawn (a spend limit has no reset to expire it) goes too.
+  // A whole quota point can trigger a measure between turns. Treat a changed, empty list as a withdrawal.
   on('session.measure', async ($, e, next) => {
     let revision = conversationRevision
     const result = await next(e)
@@ -102,9 +94,7 @@ export const register: Register = on => {
     return result
   })
 
-  // A compaction of the main conversation, observed and passed on unchanged: growth starts over from it, the
-  // old window's figures and breakdown no longer describe the conversation, and its next request writes a
-  // new conversation, which is no rewrite of a lapsed cache.
+  // A failed /compact yields no result (2.1.289). Precompute installs nothing and an agent compacts its own transcript.
   on('session.compact', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId === undefined && e.trigger !== 'precompute' && result.skip === undefined) {
@@ -121,9 +111,7 @@ export const register: Register = on => {
     return result
   })
 
-  // /model, the picker, a fallback: the weekly group follows the new model at once, and the new model starts
-  // with a cold cache (each model has its own); the switch also says how long the cache lives. The old
-  // model's threshold and breakdown no longer apply.
+  // Each model has its own prefix cache. The switch is one of the few events that reports its lifetime.
   on('classic.PostModelSwitch', async ($, e, next) => {
     const result = await next(e)
     await setModel($, e.to_model)
@@ -165,8 +153,6 @@ export const register: Register = on => {
     return result
   })
 
-  // Each request: on the main conversation, when it started, whether it touched the cache and the running
-  // counts; on a subagent, its input history, cumulative usage and observed requested effort.
   on('turn.step', async function* ($, e, next) {
     const revision = conversationRevision
     // Cache age starts with the request, not after a potentially long streamed response.
@@ -211,20 +197,18 @@ export const register: Register = on => {
     try {
       return await next(e)
     } finally {
-      // A display refresh must never replace the host's decision or error.
       try {
         await readTheme($)
         settling = refreshSoon($, settling)
       } catch {
-        // Display-only failures do not govern settings changes.
+        // A display refresh must never replace the host's decision or error.
       }
     }
   })
 
   on('command.run', { command: PANE }, async $ => {
     await load($)
-    // A pane the surface cannot place yet waits and is seated when one can. No text either way: a command's
-    // text is a transcript row the model reads too.
+    // A command’s text enters the model transcript even when the pane cannot be placed.
     await $.ui.open({ id: PANE, title: 'ccOverhead', rows: 24 })
     return {}
   })
@@ -232,8 +216,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const band = await bandInput($, e.props.view.agentId)
-    // `bodyColumns` counts cells of a monospace font; a proportional surface draws the band narrower than that, so
-    // it keeps every group and wraps when the window really is narrow, rather than dropping the rightmost.
+    // bodyColumns measures code-font cells. Desktop’s proportional font needs less width, so wrap intact groups there.
     const gs = e.surface === 'terminal' ? fit(band, e.props.bodyColumns - 2) : groups(band)
     if (gs.length === 0) return next(e)
     const els = $.ui.resolve(e)
@@ -265,7 +248,6 @@ export const register: Register = on => {
   })
 }
 
-// What the band draws from, read (and so subscribed to) by a render hook.
 async function bandInput($: EngineInterface, viewing: string | undefined): Promise<BandInput> {
   const c = await read($, ctx)
   const m = await read($, model)
@@ -273,8 +255,7 @@ async function bandInput($: EngineInterface, viewing: string | undefined): Promi
   let view: AgentView | undefined
   if (viewing !== undefined) {
     const agent = (await read($, agents)).find(a => a.id === viewing)
-    // An agent on the model the window was read for has that window; on another model (or before the first
-    // reading after a switch) the window is not reported.
+    // session.usage has no agent selector. Only a matching main-loop model supplies a known capacity.
     const window = agent && c?.model && baseModel(agent.model) === baseModel(c.model) ? (c.modelWindow ?? c.window) : undefined
     view = { agent, window }
   }
@@ -295,7 +276,6 @@ async function bandInput($: EngineInterface, viewing: string | undefined): Promi
   }
 }
 
-// Start of session, a reload or the pane: the engine's figures, else the last live quota from the store.
 async function load($: EngineInterface, reconcileLimits = false) {
   await syncSession($)
   const revision = conversationRevision
@@ -318,13 +298,13 @@ async function load($: EngineInterface, reconcileLimits = false) {
 
 // `withdrawn`: an empty reading means the windows went away, not that there is no reading yet.
 async function take($: EngineInterface, context: SessionContextUsage | undefined, rateLimits: SessionRateLimit[] | undefined, withdrawn: boolean, recordGrowth = true, revision = conversationRevision) {
-  // Each reading's own breakdown, or none: one the engine refused this time is unknown, never the last one,
-  // which may describe a conversation since compacted or another model.
+  // A rejected breakdown may follow a compaction or model switch, so do not reuse the previous breakdown.
   const b = await localBreakdown($)
   if (revision !== conversationRevision) return
   await update($, breakdown, () => (b ? slim(b) : null))
   if (context?.window) {
     const m = await read($, model)
+    // /autocompact changes rawMaxTokens while context.window stays at model capacity (2.1.296).
     const raw = b?.rawMaxTokens
     const window = raw !== undefined && Number.isFinite(raw) && raw > 0 ? Math.min(raw, context.window) : context.window
     const nextContext: OverheadCtx = {
@@ -332,7 +312,6 @@ async function take($: EngineInterface, context: SessionContextUsage | undefined
       ...(context.tokens !== undefined && { percent: Math.trunc((context.tokens * 100) / window) }),
       ...(m && { model: m }),
     }
-    // Where auto-compaction runs; without a breakdown this time, where it ran last time for the same model.
     const last = await read($, ctx)
     const kept = last?.model !== undefined && baseModel(last.model) === baseModel(m) ? last.compactAt : undefined
     const compactAt = b ? (b.isAutoCompactEnabled ? (b.autoCompactThreshold ?? undefined) : undefined) : kept
@@ -342,8 +321,7 @@ async function take($: EngineInterface, context: SessionContextUsage | undefined
       const before = (await read($, timeline)).at(-1)
       await update($, history, samples => addSample(samples, t))
       await update($, timeline, samples => addSample(samples, t, TIMELINE))
-      // A drop no compaction event announced (one this plugin did not see): treated as one. Its first request
-      // has already run, so it stays the base the next one is compared with; only a rewrite mark goes.
+      // A drop catches a missed compaction after its first request has already established the new prefix.
       if (before !== undefined && t < before) {
         await update($, compactions, list => addCompaction(list ?? [], { before, after: t }))
         await update($, cacheStats, s => clearRewrite(s ?? NO_CACHE_STATS))
@@ -358,7 +336,6 @@ async function take($: EngineInterface, context: SessionContextUsage | undefined
   await takeLimits($, rateLimits, withdrawn)
 }
 
-// Plain local refreshes also adopt quota changes, even when main context did not move.
 async function takeLimits($: EngineInterface, rateLimits: SessionRateLimit[] | undefined, withdrawn: boolean) {
   const live = pick(rateLimits)
   if (live.length > 0 || withdrawn) {
@@ -374,14 +351,13 @@ async function takeLimits($: EngineInterface, rateLimits: SessionRateLimit[] | u
   }
 }
 
-// The main loop's model; a host that cannot say leaves the weekly group on the all-models window.
 async function readModel($: EngineInterface) {
   const revision = conversationRevision
   let id: string | null = null
   try {
     id = await $.session.model()
   } catch {
-    // keep the all-models window
+    // Keep the last known model.
   }
   if (revision === conversationRevision && id !== null) await setModel($, id)
 }
@@ -417,15 +393,13 @@ function themeOf(value: unknown): OverheadTheme {
   return value === 'light' || value === 'dark' ? value : 'native'
 }
 
-// Settles the theme only from the host's own `theme` row. A failed list or a list without the row (the host not
-// ready yet) leaves it unread, so `ensureTheme` tries again, rather than fixing the band on native colors.
+// On resume the theme can initially be unreadable (2.1.289). Leave it unset so a later tick retries.
 async function readTheme($: EngineInterface) {
   const rows = await $.config.list().catch(() => undefined)
   const row = rows?.find(r => r.key === 'theme')
   if (row !== undefined) await update($, theme, () => themeOf(row.value))
 }
 
-// Reads the theme only while it is unread.
 async function ensureTheme($: EngineInterface) {
   if ((await read($, theme)) === null) await readTheme($)
 }
@@ -472,9 +446,9 @@ async function readActiveAgents($: EngineInterface) {
   const revision = conversationRevision
   const list = await $.agent.list().catch(() => [])
   if (revision !== conversationRevision) return
+  // A teammate’s roster status can outlive its terminal pane. This is the host’s last report.
   const count = list.filter(agent => agent.status === 'running').length
   if (count !== await read($, activeAgents)) await update($, activeAgents, () => count)
-  // Reuse this one list read for the pane's identity labels, including delayed or updated descriptions.
   const before = await read($, agents)
   const changed = before.some(agent => {
     const info = list.find(a => a.id === agent.id)
@@ -489,9 +463,7 @@ async function readActiveAgents($: EngineInterface) {
   }
 }
 
-// /context's breakdown counted locally (`summary`, which sends no request; `full` would send one per tool).
-// One the engine cannot give (no session bound, a thin client) is none, never a failed measure that would
-// leave the band on the old figures.
+// Only summary is local. A full breakdown can issue token-count requests for individual tools.
 async function localBreakdown($: EngineInterface): Promise<SessionContextBreakdown | undefined> {
   try {
     return (await $.session.usage({ breakdown: 'summary' })).context.breakdown
@@ -512,14 +484,11 @@ function slim(b: SessionContextBreakdown): OverheadBreakdown {
   }
 }
 
-// The context with no reading of its own yet, as after a compaction, until the next response reports one.
 function withoutReading({ window, modelWindow, compactAt, model }: OverheadCtx): OverheadCtx {
   return { window, ...(modelWindow !== undefined && { modelWindow }), ...(compactAt !== undefined && { compactAt }), ...(model !== undefined && { model }) }
 }
 
-// A resumed or forked conversation, before its first request. That request re-sends what the transcript last
-// sent, so a lapsed cache makes it a rewrite (`last`). The engine's age of the cache shows it warm or cold
-// already, and an age between the two lifetimes tells which one the account gets.
+// Resume and fork carry the age and likely expiry of the previous response. Between TTLs they distinguish 5m from 1h.
 async function resumed($: EngineInterface, e: { context_tokens?: number; seconds_since_last_response?: number; prompt_cache_likely_expired?: boolean }) {
   const { context_tokens: tokens, seconds_since_last_response: age, prompt_cache_likely_expired: expired } = e
   if (tokens !== undefined && tokens > 0) await update($, cacheStats, s => ({ ...s, last: tokens }))
@@ -529,8 +498,6 @@ async function resumed($: EngineInterface, e: { context_tokens?: number; seconds
   if (age * 1000 > SHORT_TTL_MS && age * 1000 < CACHE_TTL_MS) await update($, cacheTtl, () => (expired ? SHORT_TTL_MS : CACHE_TTL_MS))
 }
 
-// Every window reported, so a model's own weekly window is at hand when the model switches. A reset time that
-// does not parse is treated as none.
 function pick(rateLimits: SessionRateLimit[] | undefined): OverheadLimit[] {
   return (rateLimits ?? []).map(({ kind, percentUsed, resetsAt }) => ({
     kind,

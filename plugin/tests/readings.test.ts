@@ -137,7 +137,6 @@ for (const surface of SURFACES) {
     expect(await ui.find({ type: 'Text', text: /^ ?≈\$1.30$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^ ?\(\+\$0.30\)$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^ ?25%$/ })).toBeDefined()
-    // The next turn replaces the baseline rather than accumulating the previous turn again.
     await $.turn.start({ turnId: 'next', text: '' })
     dollars = 1.35
     hasLimits = false
@@ -366,7 +365,6 @@ for (const surface of SURFACES) {
         const icon = (await ui.findAll({ type: 'Svg' })).find(n => n.props.alt === `${count} running agents`)!
         expect(icon.props.width).toBe(visible * 10 - 2)
         expect(icon.props.height).toBe(14)
-        // All four rows exist in each vector grid, including the bottom braille dots.
         const source = String(icon.props.source)
         expect(source.match(/cy="12.5"/g)?.length).toBe(visible * 4)
         const phases = [...source.matchAll(/<animate[^>]*values="([^"]+)"/g)]
@@ -401,12 +399,10 @@ test('the cache lifetime follows what was seen, else the account', () => {
     { kind: 'five_hour', percentUsed: five, resetsAt: iso(60 * MIN) },
     { kind: 'seven_day', percentUsed: seven, resetsAt: iso(60 * MIN) },
   ]
-  // A subscription inside its plan usage: an hour; a full window (usage credits) or no plan window (an API key): five minutes.
   expect(cacheLifetime(null, plan(10, 20))).toBe(CACHE_TTL_MS)
   expect(cacheLifetime(null, plan(100, 20))).toBe(SHORT_TTL_MS)
   expect(cacheLifetime(null, [{ kind: 'spend_limit', percentUsed: 10 }])).toBe(SHORT_TTL_MS)
   expect(cacheLifetime(null, [])).toBe(SHORT_TTL_MS)
-  // What the session showed wins over the rule.
   expect(cacheLifetime(SHORT_TTL_MS, plan(10, 20))).toBe(SHORT_TTL_MS)
   expect(cacheLifetime(CACHE_TTL_MS, [])).toBe(CACHE_TTL_MS)
 })
