@@ -44,7 +44,6 @@ export const agentView: BandInput = {
   },
 }
 
-// The pane after choosing a 400k window: one compaction, two MCP servers and one subagent.
 export const pane: PaneInput = {
   ...compactWindow,
   model: 'claude-opus-5-5',

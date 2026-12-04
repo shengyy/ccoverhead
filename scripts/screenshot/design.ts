@@ -1,6 +1,3 @@
-// Render bilingual design sheets from the plugin's formatter and the shared fictional screenshot data.
-//   bun scripts/screenshot/design.ts
-// Needs Google Chrome and ImageMagick, like render.ts. Staged HTML stays in a temporary folder.
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -157,8 +154,6 @@ const css = `
   .boundary { display:grid; grid-template-columns:1.15fr 1fr; gap:30px; padding-top:4px; }
   .boundary p { font-size:14px; line-height:1.75; margin:0; color:var(--sub); }
   .boundary strong { color:var(--ink); font-weight:500; }
-  .source-links { display:flex; gap:20px; margin-top:14px; }
-  .source-links a { color:var(--sub); font:11px Menlo,monospace; text-decoration:none; }
   .review-only { color:#c2b689; }
   .palette-label { display:flex; justify-content:space-between; color:var(--sub); font-size:12px; margin:0 0 11px; }
   .threshold { display:block; color:var(--ink); font:12px Menlo,monospace; margin-top:12px; }
@@ -223,7 +218,6 @@ const states = `
   </div><div class="flow-detail"><span><code>$.store · limits</code>　跨会话只保存最近一次额度，且只在本会话读数变化时写入。</span><span><code>$.clock · 30 s</code>　定时刷新倒计时，绘制过程不写状态。</span></div></div>
   <div class="section-heading"><span class="index">04</span><h2>展示与验证边界</h2></div>
   <div class="boundary"><p><strong>只显示数字，决策留给用户。</strong><br>不读写用户文件、不起进程、不联网、不发模型请求、不收集遥测。<br>额度只在宿主上报时显示；API key 会话可能只有上下文与缓存。</p><p><strong>能力描述与实测分开。</strong><br>横条用于 terminal 与 desktop Code；/ccoverhead 面板在各界面都可打开。<br><span class="review-only">浅色主题、其他套餐、按模型周额度、网关花费额度、VS Code 与 mobile 上的面板未实测；当前色阶与顺序仅经测试及渲染核对。</span></p></div>
-  <div class="source-links"><a href="https://github.com/shengyy/ccoverhead/blob/main/PRODUCT.md">PRODUCT.md</a><a href="https://github.com/shengyy/ccoverhead/blob/main/docs/design.md">docs/design.md</a><a href="https://github.com/shengyy/ccoverhead/blob/main/docs/status.md">docs/status.md</a><a href="https://github.com/shengyy/ccoverhead/blob/main/docs/architecture.md">docs/architecture.md</a></div>
   <footer>${stamp}</footer>
 </section>`
 
@@ -235,7 +229,6 @@ const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><met
 </script></body></html>`
 if (/\/Users\/|file:\/\/|CLAUDE_API_KEY/.test(html)) throw new Error('Private path or credential marker in exported diagram')
 
-// One layout, localized copy. A missing English translation stops the render below.
 const english: Record<string, string> = {
   '详细设计图': 'Design rationale',
   '布局与色阶': 'Layout and color',

@@ -1,8 +1,7 @@
-// Shared fixtures for the plugin's tests: fictional figures, the engine's answers, and helpers that read the
-// band on each surface. Not a test file itself.
 import { expect, mock } from 'claude-code/testing'
 import type { MountTarget, Mounted } from 'claude-code/testing'
 import type {
+  AgentInfo,
   SessionContextBreakdown,
   SessionContextUsage,
   SessionMeasureInput,
@@ -21,14 +20,23 @@ export const WINDOW = 1_000_000
 export const SURFACES = ['terminal', 'desktop'] as const
 export type Surface = (typeof SURFACES)[number]
 
+export function listedAgent(id: string, fields: Partial<Pick<AgentInfo, 'type' | 'description' | 'status'>> = {}) {
+  return {
+    id, type: 'Explore', description: 'fictional', status: 'running' as const,
+    kind: 'local_agent' as const, taskStatus: 'running' as const, label: id, startTime: NOW,
+    cwd: '/work', tokenCount: 0, tokenSamples: [], hasRow: true,
+    ...fields,
+  }
+}
+
 export const session = (surface: Surface): SessionStartInput => ({ surface, isInteractive: true, cwd: '/work' })
 
-// The band as the engine asks for it: rows to spare, so nothing scrolls.
+const promptFlags = { hasSurvey: false, isWorking: false, isCollapsed: false }
 export const band = <P extends Surface>(surface: P, bodyColumns = 160): MountTarget<P, 'AbovePrompt'> => ({
   plugin: 'ccoverhead',
   surface,
   component: 'AbovePrompt',
-  props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns, scroll: { offset: 0, bodyRows: 9 }, view: {} },
+  props: { ...promptFlags, maxRows: 10, bodyColumns, scroll: { offset: 0, bodyRows: 9 }, view: {} },
 })
 
 export const fill = (tokens: number, percent = Math.round(tokens / 10_000)): SessionContextUsage => ({ tokens, window: WINDOW, percent })
@@ -39,7 +47,6 @@ export const measured = (context: SessionContextUsage, rateLimits: SessionRateLi
   changed: ['context', 'rateLimits'],
 })
 
-// /context's local count on a fresh session in this repo: system prompt, tools, memory files and skills.
 export const ESTIMATE = 13_689
 export const BREAKDOWN: SessionContextBreakdown = {
   categories: [],
@@ -57,8 +64,7 @@ export const BREAKDOWN: SessionContextBreakdown = {
   apiUsage: null,
 }
 
-// What `$.session.usage()` answers: no fill before a response in the window, and the
-// breakdown only when the call asks for one (`breakdown` true for the plain fixture, or the one to answer).
+// The host supplies only window before a response, and estimates only when requested.
 export const usage = (tokens: number | undefined, rateLimits: SessionRateLimit[], breakdown: boolean | SessionContextBreakdown): SessionUsage => ({
   startedAt: 0,
   rateLimits,
@@ -69,7 +75,6 @@ export const usage = (tokens: number | undefined, rateLimits: SessionRateLimit[]
 })
 
 export const STEP: TurnStepInput = { turnId: 't', index: 0, model: 'claude-opus-5-5', messageCount: 3 }
-// Claude Code's answer to one main-conversation request that touched the prompt cache.
 export const cached = (read: number, created: number): TurnStepResult => ({
   turnId: 't',
   index: 0,
@@ -85,9 +90,8 @@ export const cached = (read: number, created: number): TurnStepResult => ({
   },
 })
 
-// The ctx bar: block glyphs on the terminal; on the desktop an Svg filled in the tier's dark-card colour (or
-// the dim grey), and no glyph or space-padded text anywhere in the band.
 export const DIM_HEX = '#898781'
+// The 2.1.288 kit matched props.key only. Use surface elements and content for portable lookups.
 export async function graphic(ui: Mounted<Surface, 'AbovePrompt'>, kind: 'bar' | 'spark', surface: Surface, glyphs: RegExp, ink: number | 'dim') {
   if (surface === 'terminal') {
     const el = await ui.find({ type: 'Text', text: glyphs })
@@ -102,8 +106,6 @@ export async function graphic(ui: Mounted<Surface, 'AbovePrompt'>, kind: 'bar' |
   expect(await ui.find({ type: 'Text', text: /^\s|\s$/ })).toBeUndefined()
 }
 
-// The sparkline's tiers: one coloured glyph per bar on the terminal, one classed column per bar in the
-// desktop's Svg, the class painted in the tier's dark-card colour.
 export const TIER_HEX = ['#5965cd', '#4087de', '#37aae3', '#35c5db', '#49d6cc', '#b8e45c', '#f9e149', '#fea92f', '#fd7933', '#ed4b43']
 export async function tiers(ui: Mounted<Surface, 'AbovePrompt'>, surface: Surface, want: number[]) {
   if (surface === 'terminal') {
@@ -117,8 +119,7 @@ export async function tiers(ui: Mounted<Surface, 'AbovePrompt'>, surface: Surfac
   for (const t of want) expect(source).toContain(`.t${t}{fill:${TIER_HEX[t]}}`)
 }
 
-// Explicit dark theme for fixtures; production draws native semantic colors until the theme has been read. `theme` may be
-// a function, called on each `config.list`: it may throw (the list fails) or return undefined (no theme row yet).
+// Set a known theme for palette assertions. A callback can model a delayed or failed host read.
 export function mockHost(on: Parameters<typeof mock.store>[0], initial?: Parameters<typeof mock.store>[1], theme: string | (() => string | undefined) = 'dark', downstream = '') {
   mock.store(on, initial)
   on('ui.render', { component: 'AbovePrompt' }, ($, e) => $.ui.resolve(e).Text({ children: downstream }))

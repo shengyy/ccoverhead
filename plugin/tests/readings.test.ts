@@ -4,7 +4,7 @@ import { ACTIVITY_FRAME_MS, ACTIVITY_FRAMES } from '../hooks/activity'
 import { CACHE_TTL_MS, SHORT_TTL_MS, cacheLifetime, colorOf, fit, forecastBar, svgOf, width } from '../hooks/format'
 import { NO_CACHE_STATS, learnedTtl, quotaForecast } from '../hooks/track'
 import { paneLines } from '../hooks/pane'
-import { BREAKDOWN, MIN, NOW, STEP, SURFACES, band, cached, fill, iso, measured, mockHost, session, usage } from './kit'
+import { BREAKDOWN, MIN, NOW, STEP, SURFACES, band, cached, fill, iso, measured, mockHost, session, usage, listedAgent } from './kit'
 
 const DONE: TurnCompleteInput = { turnId: 't', answer: '', durationMs: 1, isAborted: false, reason: 'answer' }
 const SPAWN: AgentSpawnInput = {
@@ -137,7 +137,6 @@ for (const surface of SURFACES) {
     expect(await ui.find({ type: 'Text', text: /^ ?≈\$1.30$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^ ?\(\+\$0.30\)$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^ ?25%$/ })).toBeDefined()
-    // The next turn replaces the baseline rather than accumulating the previous turn again.
     await $.turn.start({ turnId: 'next', text: '' })
     dollars = 1.35
     hasLimits = false
@@ -220,7 +219,7 @@ for (const surface of SURFACES) {
     let denied = false
     on('session.start', ($, e) => ({ cwd: e.cwd }))
     on('turn.complete', () => ({ text: '' }))
-    on('agent.list', () => ({ value: [{ id: 'a1', type: 'Explore', description: 'fictional', status }] }))
+    on('agent.list', () => ({ value: [listedAgent('a1', { status })] }))
     on('agent.spawn', () => {
       if (denied) return { deny: 'fictional denial' }
       status = 'running'
@@ -310,9 +309,9 @@ for (const surface of SURFACES) {
   test(`native polling resets a changed conversation and counts only running agents (${surface})`, async ($, on) => {
     let id = 'fictional-a'
     let ledger: SessionUsage = { ...usage(40_000, [], false), cost: { usd: 2 } }
-    let list: { id: string; type: string; description: string; status: 'running' | 'completed' }[] = [
-      { id: 'a1', type: 'Explore', description: 'fictional', status: 'running' },
-      { id: 'a2', type: 'Explore', description: 'fictional', status: 'completed' },
+    let list = [
+      listedAgent('a1'),
+      listedAgent('a2', { status: 'completed' }),
     ]
     on('session.start', ($, e) => ({ cwd: e.cwd }))
     on('session.measure', ($, e) => ({ changed: e.changed }))
@@ -348,7 +347,7 @@ for (const surface of SURFACES) {
     }
     expect((await ui.find({ type: 'Text', text: /^agent$/ }))?.props.color).toBeUndefined()
     for (const count of [2, 3, 4, 7]) {
-      list = Array.from({ length: count }, (_, i) => ({ id: `a${i}`, type: 'Explore', description: 'fictional', status: 'running' }))
+      list = Array.from({ length: count }, (_, i) => listedAgent(`a${i}`))
       await clock.advance(30_000)
       const visible = Math.min(count, 3)
       if (surface === 'terminal') {
@@ -366,7 +365,6 @@ for (const surface of SURFACES) {
         const icon = (await ui.findAll({ type: 'Svg' })).find(n => n.props.alt === `${count} running agents`)!
         expect(icon.props.width).toBe(visible * 10 - 2)
         expect(icon.props.height).toBe(14)
-        // All four rows exist in each vector grid, including the bottom braille dots.
         const source = String(icon.props.source)
         expect(source.match(/cy="12.5"/g)?.length).toBe(visible * 4)
         const phases = [...source.matchAll(/<animate[^>]*values="([^"]+)"/g)]
@@ -401,12 +399,10 @@ test('the cache lifetime follows what was seen, else the account', () => {
     { kind: 'five_hour', percentUsed: five, resetsAt: iso(60 * MIN) },
     { kind: 'seven_day', percentUsed: seven, resetsAt: iso(60 * MIN) },
   ]
-  // A subscription inside its plan usage: an hour; a full window (usage credits) or no plan window (an API key): five minutes.
   expect(cacheLifetime(null, plan(10, 20))).toBe(CACHE_TTL_MS)
   expect(cacheLifetime(null, plan(100, 20))).toBe(SHORT_TTL_MS)
   expect(cacheLifetime(null, [{ kind: 'spend_limit', percentUsed: 10 }])).toBe(SHORT_TTL_MS)
   expect(cacheLifetime(null, [])).toBe(SHORT_TTL_MS)
-  // What the session showed wins over the rule.
   expect(cacheLifetime(SHORT_TTL_MS, plan(10, 20))).toBe(SHORT_TTL_MS)
   expect(cacheLifetime(CACHE_TTL_MS, [])).toBe(CACHE_TTL_MS)
 })

@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { MountTarget } from 'claude-code/testing'
 import type { PaneOpenArgs, RenderSurface, SessionStartInput } from 'claude-code'
 
-import { mockHost, BREAKDOWN, MIN, NOW, STEP, TIER_HEX, cached, fill, iso, measured, usage } from './kit'
+import { mockHost, BREAKDOWN, MIN, NOW, STEP, TIER_HEX, cached, fill, iso, measured, usage, listedAgent } from './kit'
 
 // The pane is raised on every surface, unlike the band.
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
@@ -15,7 +15,6 @@ const pane = <P extends RenderSurface>(surface: P): MountTarget<P, 'Pane'> => ({
   props: { title: 'ccOverhead', isFocused: false, bodyColumns: 100, placement: 'inline', scroll: { offset: 0, bodyRows: 60 }, view: {} },
 })
 
-// A fictional /context breakdown: what occupies the window, a deferred row, and two MCP servers' schemas.
 const DETAILED = {
   ...BREAKDOWN,
   totalTokens: 427_200,
@@ -81,23 +80,18 @@ describe('the /ccoverhead pane', () => {
       for (const head of ['Context', 'In the window, as /context estimates it', 'Growth', 'Tokens & cache, main conversation', 'Quota, shaded = window-average projection']) {
         expect(await text(new RegExp(`^${head.replace(/[/,]/g, '.')}$`))).toBeDefined()
       }
-      // 72k used of a 967k threshold.
       expect(await text(/^ ?at 967k$/)).toBeDefined()
       expect(await text(/^ ?· 895k to go$/)).toBeDefined()
-      // The breakdown, largest first, with each MCP server's loaded schemas.
       expect(await text(/^ *400k$/)).toBeDefined()
       // Coloured by its share of the window, as the context bar is: 40% is tier 4, not a growth's red.
       if (surface === 'terminal') expect((await ui.find({ type: 'Text', text: /^ *400k$/ }))?.props.color).toBe(TIER_HEX[4])
       expect(await text(/^ *tracker$/)).toBeDefined()
       expect(await text(/^ *notes$/)).toBeDefined()
       expect(await text(/^ *28\.2k$/)).toBeDefined()
-      // Growth since the compaction, and the compaction itself.
       expect(await text(/^ ?↑12k$/)).toBeDefined()
       expect(await text(/^ ?431k → 60k$/)).toBeDefined()
-      // Plan windows reported and none full: Claude Code's hour.
       expect(await text(/^ ?warm /)).toBeDefined()
       expect(await text(/left of 1h0m/)).toBeDefined()
-      // 400k of 431k read from the cache.
       expect(await text(/^ ?92%$/)).toBeDefined()
       // Quota keeps reset countdowns, without a separate elapsed-time progress bar.
       expect(await text(/of the window gone/)).toBeUndefined()
@@ -114,7 +108,7 @@ describe('the /ccoverhead pane', () => {
     test(`lists the subagents and the one on screen (${surface})`, async ($, on) => {
       on('session.start', ($, e) => ({ cwd: e.cwd }))
       on('session.measure', ($, e) => ({ changed: e.changed }))
-      on('agent.list', () => ({ value: [{ id: 'a1', type: 'Explore', description: 'Trace cache refresh behavior', status: 'running' }] }))
+      on('agent.list', () => ({ value: [listedAgent('a1', { description: 'Trace cache refresh behavior' })] }))
       mockHost(on)
       on('session.usage', () => ({ value: usage(40_000, [], false) }))
       on('turn.step', async function* () {
@@ -173,8 +167,7 @@ describe('the /ccoverhead pane', () => {
       let listed = false
       on('session.start', ($, e) => ({ cwd: e.cwd }))
       on('session.measure', ($, e) => ({ changed: e.changed }))
-      // The list does not have the agent at its first request.
-      on('agent.list', () => ({ value: listed ? [{ id: 'a1', type: 'Explore', description: 'fictional', status: 'running' as const }] : [] }))
+      on('agent.list', () => ({ value: listed ? [listedAgent('a1')] : [] }))
       mockHost(on)
       on('session.usage', () => ({ value: usage(40_000, [], false) }))
       let read = 0

@@ -1,4 +1,3 @@
-// Assemble GitHub Pages from the same version, palette and previews as the plugin.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { colorOf } from '../../plugin/hooks/format'

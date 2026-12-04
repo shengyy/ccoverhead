@@ -1,17 +1,10 @@
-// Pure updates of the plugin's recorded figures: the context totals, the cache's running counts and each
-// subagent's context. The event hooks in register.tsx apply them to `$.state`.
 import type { OverheadAgent, OverheadCache, OverheadCacheStats, OverheadCompaction, OverheadLimit } from '../types'
 import { CACHE_TTL_MS, HISTORY, SHORT_TTL_MS } from './format'
 
-// Totals kept for the pane's growth chart.
 export const TIMELINE = 48
-// Compactions kept for the pane.
 export const COMPACTIONS = 3
-// Subagents kept, the most recently active last.
 export const AGENTS = 8
 
-// A new total: append when it changed, restart on a drop (compaction), keep the last `keep` (HISTORY for the
-// band, TIMELINE for the pane).
 export function addSample(history: number[], tokens: number, keep = HISTORY): number[] {
   const last = history.at(-1)
   if (last === tokens) return history
@@ -19,7 +12,6 @@ export function addSample(history: number[], tokens: number, keep = HISTORY): nu
   return [...history, tokens].slice(-keep)
 }
 
-// A compaction appended to the last few.
 export function addCompaction(list: OverheadCompaction[], c: OverheadCompaction): OverheadCompaction[] {
   return [...list, c].slice(-COMPACTIONS)
 }
@@ -28,10 +20,7 @@ export type StepUsage = { input_tokens: number; output_tokens: number; cache_rea
 
 export const NO_CACHE_STATS: OverheadCacheStats = { input: 0, output: 0, read: 0, write: 0, last: 0 }
 
-// One main-conversation request added to the running counts. It rewrote the cache when it read back less than
-// half of what the request before it sent (the cache had lapsed, the model changed, the prefix changed); a
-// large new tool result is written beside a full read and does not count, nor does the first request after a
-// compaction (`last` 0, see `compacted`). The mark stays until a request of a later turn reads the cache.
+// A large tool result can add cache writes beside a full read. Compare the read with the previous prefix to identify rewrites.
 export function addStep(stats: OverheadCacheStats, u: StepUsage, turnId: string): OverheadCacheStats {
   const input = u.input_tokens ?? 0
   const read = u.cache_read_input_tokens ?? 0
@@ -48,10 +37,7 @@ export function addStep(stats: OverheadCacheStats, u: StepUsage, turnId: string)
   return next
 }
 
-// The lifetime a main-conversation request shows, given the cache's state before it and the counts before it
-// (`stats`), or undefined when it shows none. A request that read the cache back more than five minutes after
-// the previous one proves the hour; one that rewrote it in between, with the prompt no smaller, says five
-// minutes. Only the model that answered the previous request counts: a switch leaves the cache cold at once.
+// A read after five minutes implies the longer TTL. A rewrite between lifetimes is evidence only if the prefix did not shrink.
 export function learnedTtl(prev: OverheadCache | null, started: number, stats: OverheadCacheStats, u: StepUsage): number | undefined {
   if (!prev || stats.last <= 0) return undefined
   const gap = started - prev.at
@@ -64,7 +50,6 @@ export function learnedTtl(prev: OverheadCache | null, started: number, stats: O
   return undefined
 }
 
-// The counts without the rewrite mark.
 export function clearRewrite(stats: OverheadCacheStats): OverheadCacheStats {
   const { rewrite: _, ...rest } = stats
   return rest
@@ -76,14 +61,12 @@ export function compacted(stats: OverheadCacheStats): OverheadCacheStats {
   return { ...clearRewrite(stats), last: 0 }
 }
 
-// The share of the main conversation's input the cache served, 0 to 100; undefined before any input.
 export function hitRate(stats: OverheadCacheStats): number | undefined {
   const all = stats.input + stats.read + stats.write
   return all > 0 ? (stats.read * 100) / all : undefined
 }
 
-// A subagent's observed request. Usage adds every response, including repeated input and drops in context;
-// only the growth history deduplicates/restarts. Move the agent to the end, dropping the oldest past AGENTS.
+// Repeated or smaller inputs still count toward usage after the growth chart deduplicates or restarts.
 export function addAgentStep(agents: OverheadAgent[], id: string, model: string, u: StepUsage, effort?: OverheadAgent['effort']): OverheadAgent[] {
   const total = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)
   const before = agents.find(a => a.id === id)

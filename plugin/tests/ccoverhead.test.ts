@@ -3,7 +3,7 @@ import type { ClassicResultOf, SessionRateLimit } from 'claude-code'
 
 import { gainTier, modelFamily, pctTier, weeklyWindow } from '../hooks/format'
 import { addAgentStep } from '../hooks/track'
-import { mockHost, BREAKDOWN, MIN, NOW, STEP, SURFACES, TIER_HEX, band, cached, fill, graphic, iso, measured, session, tiers, usage } from './kit'
+import { mockHost, BREAKDOWN, MIN, NOW, STEP, SURFACES, TIER_HEX, band, cached, fill, graphic, iso, measured, session, tiers, usage, listedAgent } from './kit'
 
 test('the weekly window follows the main model when one is named after it (not verified against a real window)', () => {
   expect(['claude-fable-5-1', 'claude-opus-5-5', 'claude-haiku-4-5-20251001', 'some-other-model', null].map(modelFamily)).toEqual(['fable', 'opus', 'haiku', undefined, undefined])
@@ -13,7 +13,6 @@ test('the weekly window follows the main model when one is named after it (not v
     { kind: 'seven_day_fable', percentUsed: 12 },
   ]
   expect(weeklyWindow(limits, 'claude-fable-5-1')).toEqual({ limit: limits[2], label: '7d fable' })
-  // No window of its own: the all-models one.
   expect(weeklyWindow(limits, 'claude-opus-5-5')).toEqual({ limit: limits[1], label: '7d' })
   expect(weeklyWindow(limits, null)).toEqual({ limit: limits[1], label: '7d' })
   // A scoped window counts for Fable only, never relabelled as another model's.
@@ -62,7 +61,6 @@ test('percent tiers step every 10% from tier 2', () => {
 
 test('gain tiers double from 0.1% of the window', () => {
   expect([0, 999, 1_000, 1_999, 2_000, 255_999, 256_000, 900_000].map(g => gainTier(g, 1_000_000))).toEqual([0, 0, 1, 1, 2, 8, 9, 9])
-  // The same shares of a 200k window.
   expect([199, 200, 51_200].map(g => gainTier(g, 200_000))).toEqual([0, 1, 9])
 })
 
@@ -74,7 +72,6 @@ describe('ccoverhead', () => {
       on('session.start', ($, e) => ({ cwd: e.cwd }))
       on('session.measure', ($, e) => ({ changed: e.changed }))
       mockHost(on)
-      // No breakdown either: the placeholder path.
       on('session.usage', () => ({ value: usage(tokens, rateLimits, false) }))
       on('turn.step', async function* () {
         return cached(400_000, 900)
@@ -83,7 +80,6 @@ describe('ccoverhead', () => {
 
       await $.session.start(session(surface))
       const ui = await $.ui.mount(band(surface))
-      // Fresh session: no fill reported yet, no estimate, no quota.
       expect(await ui.find({ type: 'Text', text: /^ ?-- \/1M$/ })).toBeDefined()
       expect(await ui.find({ type: 'Text', text: /^5h$/ })).toBeUndefined()
 
@@ -97,14 +93,12 @@ describe('ccoverhead', () => {
       expect(await ui.find({ type: 'Text', text: /^ ?14%$/ })).toBeDefined()
       expect(await ui.find({ type: 'Text', text: /^ ?↻2h10m$/ })).toBeDefined()
       expect(await ui.find({ type: 'Text', text: /^ ?↻3d4h$/ })).toBeDefined()
-      // One scale throughout: 4% and 14% are tier 2 (sky), the labels plain text.
       await graphic(ui, 'bar', surface, /^□{10}$/, 2)
       expect((await ui.find({ type: 'Text', text: /^ ?14%$/ }))?.props.color).toBe(TIER_HEX[2])
       expect((await ui.find({ type: 'Text', text: /^5h$/ }))?.props.color).toBeUndefined()
       expect((await ui.find({ type: 'Text', text: /^ctx$/ }))?.props.color).toBeUndefined()
       expect(await ui.find({ type: 'Text', text: /^ ??4%$/ })).toBeDefined()
       expect(await ui.find({ type: 'Text', text: /^ ?40k\/1M$/ })).toBeDefined()
-      // One total: no sparkline yet.
       expect(await ui.find({ type: 'Text', text: /↑/ })).toBeUndefined()
 
       await $.session.measure(measured(fill(52_300, 5), rateLimits))
@@ -112,31 +106,24 @@ describe('ccoverhead', () => {
       for (const t of [61_000, 98_300, 99_000, 140_000, 210_000, 260_000, 443_000]) {
         await $.session.measure(measured(fill(t), rateLimits))
       }
-      // 8 totals kept: 7 bars, coloured like the ctx bar (44% → green).
-      // Each bar in its gain's tier of the 1M window: 8.7k, 37.3k, 0.7k, 41k, 70k, 50k, 183k.
+      // Gain tiers for 8.7k, 37.3k, 0.7k, 41k, 70k, 50k and 183k in a 1M window.
       await tiers(ui, surface, [4, 6, 0, 6, 7, 6, 8])
       await graphic(ui, 'bar', surface, /^■{4}□{6}$/, 4)
       expect(await ui.find({ type: 'Text', text: /^ ??44%$/ })).toBeDefined()
       expect(await ui.find({ type: 'Text', text: /^ ?↑183k$/ })).toBeDefined()
 
-      // A main-conversation request that read the cache: warm, 60m left.
       for await (const _ of $.turn.step(STEP)) {
         // drain
       }
-      // A freshly warm cache, its minutes in the same colour: none of the lifetime gone, the scale's sky.
-      // The lifetime follows the account (plan windows reported, none full: an hour), so the first request warms for 1h0m.
       expect((await ui.find({ type: 'Text', text: /^ ?warm 1h0m$/ }))?.props.color).toBe(TIER_HEX[2])
-      // The conversation's state first (context, then cache), then the account's quota.
       const order = (await ui.findAll({ type: 'Text' })).map(t => t.text.trim())
       expect(order.indexOf('ctx') < order.indexOf('cache') && order.indexOf('cache') < order.indexOf('5h') && order.indexOf('5h') < order.indexOf('7d')).toBe(true)
 
-      // Compaction: total drops, history restarts, sparkline hides.
       await $.session.measure(measured(fill(80_000, 8), rateLimits))
       expect(await ui.find({ type: 'Text', text: /↑/ })).toBeUndefined()
       await $.session.measure(measured(fill(95_500, 9), rateLimits))
       expect(await ui.find({ type: 'Text', text: /^ ?↑15\.5k$/ })).toBeDefined()
 
-      // Thresholds: ≥80 red, ≥50 yellow.
       await $.session.measure(
         measured(fill(905_000, 90), [
           { kind: 'five_hour', percentUsed: 55, resetsAt: iso(30 * MIN) },
@@ -165,8 +152,7 @@ describe('ccoverhead', () => {
       }
       const wide = await $.ui.mount(band(surface, 160))
       expect(await wide.find({ type: 'Text', text: /↑18k/ })).toBeDefined()
-      // Rightmost quota details yield before the per-turn growth chart. Only the terminal counts cells: a
-      // proportional surface's cells are the code font's, wider than what it draws, so it keeps every group and wraps.
+      // Desktop counts code-font cells but draws narrower proportional text.
       const narrow = await $.ui.mount(band(surface, 60))
       expect(await narrow.find({ type: 'Text', text: /↑18k/ })).toBeDefined()
       expect(await narrow.find({ type: 'Text', text: /^ ?90k\/1M$/ })).toBeDefined()
@@ -183,13 +169,35 @@ describe('ccoverhead', () => {
       }
     })
 
+    test(`only changed quota readings reach the shared store (${surface})`, async ($, on) => {
+      const quota = { kind: 'five_hour', percentUsed: 30, resetsAt: iso(90 * MIN) }
+      const hostWindow = { ...quota, extraMetadata: 'session-only fixture' }
+      on('session.start', ($, e) => ({ cwd: e.cwd }))
+      on('session.measure', ($, e) => ({ changed: e.changed }))
+      on('session.usage', () => ({ value: usage(40_000, [hostWindow], false) }))
+      const saved = new Map<string, unknown>()
+      on('store.set', ($, e) => {
+        saved.set(e.key, e.value)
+        return { value: undefined }
+      })
+      mock.clock(on, { now: NOW })
+      await $.session.start(session(surface))
+      expect([...saved.keys()]).toEqual(['limits'])
+      expect(saved.get('limits')).toEqual([quota])
+
+      // Another session has since written a fresher reading.
+      const newer = [{ ...quota, percentUsed: 35 }]
+      saved.set('limits', newer)
+      await $.session.measure(measured(fill(41_000), [hostWindow]))
+      expect(saved.get('limits')).toEqual(newer)
+    })
+
     test(`a new session shows the last saved quota dimmed (${surface})`, async ($, on) => {
       on('session.start', ($, e) => ({ cwd: e.cwd }))
       on('session.measure', ($, e) => ({ changed: e.changed }))
       mockHost(on, {
         limits: [
           { kind: 'five_hour', percentUsed: 30, resetsAt: iso(90 * MIN) },
-          // Already reset: dropped.
           { kind: 'seven_day', percentUsed: 50, resetsAt: iso(-MIN) },
         ],
       })
@@ -204,12 +212,12 @@ describe('ccoverhead', () => {
       expect(await ui.find({ type: 'Text', text: /^ ?-- \/1M$/ })).toBeDefined()
     })
 
-    test(`before the first response the band shows the /context estimate (${surface})`, async ($, on) => {
+    test(`the local /context estimate yields to a survey and then to the first response (${surface})`, async ($, on) => {
       let tokens: number | undefined
       on('session.start', ($, e) => ({ cwd: e.cwd }))
       on('session.measure', ($, e) => ({ changed: e.changed }))
-      mockHost(on)
-      on('session.usage', ($, e) => ({ value: usage(tokens, [], e.breakdown !== undefined) }))
+      mockHost(on, {}, 'dark', 'host survey')
+      on('session.usage', ($, e) => ({ value: usage(tokens, [], e.breakdown === 'summary') }))
       mock.clock(on, { now: NOW })
       await $.session.start(session(surface))
       const ui = await $.ui.mount(band(surface))
@@ -217,7 +225,11 @@ describe('ccoverhead', () => {
       expect((await ui.find({ type: 'Text', text: /^ ??~1%$/ }))?.props.dimColor).toBe(true)
       expect(await ui.find({ type: 'Text', text: /^ ?~13k\/1M$/ })).toBeDefined()
 
-      // The first response replaces it.
+      await ui.redraw({ ...band(surface).props, hasSurvey: true })
+      expect(await ui.find({ type: 'Text', text: /^ctx$/ })).toBeUndefined()
+      expect(await ui.find({ type: 'Text', text: 'host survey' })).toBeDefined()
+      await ui.redraw(band(surface).props)
+
       tokens = 52_000
       await $.session.measure(measured(fill(tokens, 5)))
       expect(await ui.find({ type: 'Text', text: /~/ })).toBeUndefined()
@@ -256,7 +268,6 @@ describe('ccoverhead', () => {
       expect(await ui.find({ type: 'Text', text: /^ ?12%$/ })).toBeDefined()
       expect(await ui.find({ type: 'Text', text: /^ ?65%$/ })).toBeUndefined()
 
-      // /model opus: no window of its own, so the all-models week, at once.
       current = 'claude-opus-5-5'
       await $.classic.PostModelSwitch({
         from_model: 'claude-fable-5-1',
@@ -280,7 +291,7 @@ describe('ccoverhead', () => {
       on('session.measure', ($, e) => ({ changed: e.changed }))
       mockHost(on)
       on('session.usage', ($, e) => ({ value: usage(tokens, [], e.breakdown !== undefined) }))
-      // The lifecycle observer must preserve the settings hook's first-message and stop decisions.
+      // The test kit needs a bottom-of-chain classic handler. Its settings decisions must survive our observer.
       const downstream: ClassicResultOf['classic.SessionStart'] = {
         additionalContext: ['Synthetic session instructions.'],
         initialUserMessage: 'Synthetic initial message.',
@@ -305,7 +316,6 @@ describe('ccoverhead', () => {
         // drain
       }
       expect(await ui.find({ type: 'Text', text: /^ ?↑12\.3k$/ })).toBeDefined()
-      // No plan window reported: an API key's five minutes.
       expect(await ui.find({ type: 'Text', text: /^ ?warm 5m$/ })).toBeDefined()
 
       expect(await $.classic.SessionStart({ source: 'clear' })).toEqual(downstream)
@@ -384,7 +394,6 @@ describe('ccoverhead', () => {
       await step('t2')
       expect(await ui.find({ type: 'Text', text: /rewrote/ })).toBeUndefined()
       await step('t3')
-      // 120k of the 1M window is a tier-7 growth: amber.
       expect((await ui.find({ type: 'Text', text: /^ ?rewrote 120k$/ }))?.props.color).toBe(TIER_HEX[7])
       await step('t3')
       expect(await ui.find({ type: 'Text', text: /^ ?rewrote 120k$/ })).toBeDefined()
@@ -406,7 +415,6 @@ describe('ccoverhead', () => {
     })
 
     test(`the request traffic teaches the cache lifetime over the account's rule (${surface})`, async ($, on) => {
-      // A subscription inside its plan usage: the rule says an hour.
       const limits: SessionRateLimit[] = [
         { kind: 'five_hour', percentUsed: 10, resetsAt: iso(240 * MIN) },
         { kind: 'seven_day', percentUsed: 20, resetsAt: iso(3 * 24 * 60 * MIN) },
@@ -453,13 +461,11 @@ describe('ccoverhead', () => {
       await $.session.start(session(surface))
       await $.session.measure(measured(fill(440_000)))
       const ui = await $.ui.mount(band(surface))
-      // Native colors meanwhile: the 44% figure is a semantic color, not the scale's teal.
       expect((await ui.find({ type: 'Text', text: /^ ?44%$/ }))?.props.color).toBe('permission')
       await clock.advance(30_000)
       expect((await ui.find({ type: 'Text', text: /^ ?44%$/ }))?.props.color).toBe('permission')
       await clock.advance(30_000)
       expect((await ui.find({ type: 'Text', text: /^ ?44%$/ }))?.props.color).toBe(TIER_HEX[4])
-      // Settled: no further reads.
       await clock.advance(60_000)
       expect(asked).toBe(3)
     })
@@ -522,7 +528,6 @@ describe('ccoverhead', () => {
       on('session.usage', () => ({ value: usage(40_000, [], false) }))
       mock.clock(on, { now: NOW })
       await $.session.start(session(surface))
-      // Fictional: a 5h window, which needs a reset to be shown, and a spend limit, which does not.
       await $.session.measure(
         measured(fill(40_000, 4), [
           { kind: 'five_hour', percentUsed: 20, resetsAt: 'soon' },
@@ -549,8 +554,8 @@ describe('ccoverhead', () => {
       on('session.model', () => ({ value: 'claude-opus-5-5' }))
       on('agent.list', () => ({
         value: [
-          { id: 'a1', type: 'Explore', description: 'fictional', status: 'running' },
-          { id: 'a2', type: 'general-purpose', description: 'fictional', status: 'running' },
+          listedAgent('a1'),
+          listedAgent('a2', { type: 'general-purpose' }),
         ],
       }))
       on('turn.step', async function* () {
@@ -567,17 +572,14 @@ describe('ccoverhead', () => {
         }
       }
       const viewing = (agentId: string) => ({ ...band(surface), props: { ...band(surface).props, view: { agentId } } })
-      // Same model as the main loop: its window, so a bar; 13k of 1M is 1%.
       const a1 = await $.ui.mount(viewing('a1'))
       expect(await a1.find({ type: 'Text', text: /^agent$/ })).toBeDefined()
       expect(await a1.find({ type: 'Text', text: /^ctx$/ })).toBeUndefined()
       expect(await a1.find({ type: 'Text', text: /^ ?13k\/1M$/ })).toBeDefined()
       expect(await a1.find({ type: 'Text', text: /^ ?↑1\.3k$/ })).toBeDefined()
-      // Another model: its window is not reported, so the tokens alone.
       const a2 = await $.ui.mount(viewing('a2'))
       expect(await a2.find({ type: 'Text', text: /^ ?9k$/ })).toBeDefined()
       expect(await a2.find({ type: 'Text', text: /%/ })).toBeUndefined()
-      // An agent with no request yet.
       const a3 = await $.ui.mount(viewing('a3'))
       expect(await a3.find({ type: 'Text', text: /^ ?--$/ })).toBeDefined()
     })
@@ -593,9 +595,9 @@ describe('ccoverhead', () => {
       let at = 0
       on('session.start', ($, e) => ({ cwd: e.cwd }))
       on('session.measure', ($, e) => ({ changed: e.changed }))
-      // A fictional summary: the compaction's content does not matter here, only that it ran.
       const SUMMARY = [{ role: 'user' as const, text: 'Fictional summary.', toolUses: [] }]
-      on('session.compact', () => ({ messages: SUMMARY, tokensBefore: 80_000, tokensAfter: 30_000 }))
+      let skip = false
+      on('session.compact', () => skip ? { skip: 'veto' } : { messages: SUMMARY, tokensBefore: 80_000, tokensAfter: 30_000 })
       mockHost(on)
       on('session.usage', () => ({ value: usage(80_000, [], false) }))
       on('turn.step', async function* () {
@@ -614,12 +616,19 @@ describe('ccoverhead', () => {
       await step('t1')
       await $.session.measure(measured(fill(80_000, 8)))
       expect(await ui.find({ type: 'Text', text: /^ ?↑30k$/ })).toBeDefined()
+      for (const event of [{ trigger: 'precompute' }, { trigger: 'auto', agentId: 'a1' }] as const) {
+        await $.session.compact({ ...event, messages: SUMMARY })
+        expect(await ui.find({ type: 'Text', text: /^ ?↑30k$/ })).toBeDefined()
+      }
+      skip = true
+      expect(await $.session.compact({ trigger: 'manual', messages: SUMMARY })).toEqual({ skip: 'veto' })
+      expect(await ui.find({ type: 'Text', text: /^ ?↑30k$/ })).toBeDefined()
+      skip = false
       await $.session.compact({ trigger: 'manual', messages: SUMMARY })
       await step('t2')
       await step('t2')
       await $.session.measure(measured(fill(130_000, 13)))
       expect(await ui.find({ type: 'Text', text: /rewrote/ })).toBeUndefined()
-      // One total since the compaction: no growth chart, no ↑50k.
       expect(await ui.find({ type: 'Text', text: /↑/ })).toBeUndefined()
     })
 
@@ -629,7 +638,7 @@ describe('ccoverhead', () => {
       on('session.measure', ($, e) => ({ changed: e.changed }))
       on('session.model', () => ({ value: current }))
       on('classic.PostModelSwitch', () => ({}))
-      on('agent.list', () => ({ value: [{ id: 'a1', type: 'Explore', description: 'fictional', status: 'running' }] }))
+      on('agent.list', () => ({ value: [listedAgent('a1')] }))
       mockHost(on)
       on('session.usage', () => ({ value: usage(40_000, [], false) }))
       on('turn.step', async function* () {

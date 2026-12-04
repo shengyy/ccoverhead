@@ -44,7 +44,7 @@
             <p class="hero-description">Context, growth, quota and cache warmth, right above the prompt. Open <code>/ccoverhead</code> when you want the details.</p>
             <div class="hero-actions">
               <a class="button" href="#install">Install ccOverhead <span aria-hidden="true">↓</span></a>
-              <a class="text-link" href="https://github.com/shengyy/ccoverhead#readme">Read the docs <span aria-hidden="true">↗</span></a>
+              <a class="text-link" href="https://github.com/shengyy/ccoverhead#readme">Read the README <span aria-hidden="true">↗</span></a>
             </div>
             <p class="hero-meta"><a href="https://github.com/shengyy/ccoverhead/releases/tag/v{{version}}">v{{version}} · Release notes</a><a href="#install">Available in Anthropic Directory</a><span>Free · MIT · No telemetry</span></p>
           </div>
@@ -81,7 +81,6 @@
               <div><dt>Cache and quota, in detail</dt><dd>Cache hit rate and token counts. Every quota window, with a compact window-average exhaustion estimate when useful, plus native session cost.</dd></div>
               <div><dt>The subagent view</dt><dd>The eight most recently observed subagents: short task description, agent ID, model, requested effort when available, last input and observed input/output tokens.</dd></div>
             </dl>
-            <a class="text-link" href="https://github.com/shengyy/ccoverhead/blob/main/docs/status.md">Surfaces &amp; verification <span aria-hidden="true">↗</span></a>
           </div>
           <figure class="pane-figure">
             <a class="pane-preview" href="assets/screenshots/pane.png?v={{assetRevision}}" target="_blank" rel="noopener" aria-label="Open the full-size detail pane preview">
@@ -114,7 +113,7 @@
             <p><strong>On resume.</strong> Warmth is aged from the transcript’s last response, so a pause carries through to the cache state.</p>
             <p><strong>On a narrow window.</strong> Last-turn cost yields first, then all cost, then agents and the other groups from right to left. Context and its growth chart stay longest.</p>
           </div>
-          <p class="verification-note">These previews use fictional data. The latest states have test and render coverage; live visual checks are still pending. <a href="https://github.com/shengyy/ccoverhead/blob/main/docs/status.md">Read the verification notes.</a></p>
+          <p class="verification-note">These previews use fictional data. The latest states have test and render coverage; live visual checks are still pending.</p>
         </section>
 
         <section class="design-section section-rule" id="design" aria-labelledby="design-heading">
@@ -136,7 +135,6 @@
             <a class="sheet-link" id="layout-sheet-link" href="assets/screenshots/design-layout-en.png?v={{assetRevision}}" target="_blank" rel="noopener"><div class="sheet-window"><img id="layout-sheet" src="assets/screenshots/design-layout-en.png?v={{assetRevision}}" width="3200" height="4040" alt="English design reference for band layout, narrowing stages and the shared color scale" loading="lazy" /></div><span>Layout &amp; color <span aria-hidden="true">↗</span></span></a>
             <a class="sheet-link" id="states-sheet-link" href="assets/screenshots/design-states-en.png?v={{assetRevision}}" target="_blank" rel="noopener"><div class="sheet-window"><img id="states-sheet" src="assets/screenshots/design-states-en.png?v={{assetRevision}}" width="3200" height="4040" alt="English design reference for context, quota and cache states, data flow and verification boundaries" loading="lazy" /></div><span>States &amp; data <span aria-hidden="true">↗</span></span></a>
           </div>
-          <a class="text-link" href="https://github.com/shengyy/ccoverhead/blob/main/docs/design.md">Read the design rationale <span aria-hidden="true">↗</span></a>
         </section>
 
         <section class="install-section section-rule" id="install" aria-labelledby="install-heading">
@@ -146,7 +144,7 @@
             <p>Install directly from the official <strong>Anthropic Directory</strong>. In Claude desktop, open <strong>Settings → Plugins → Discover</strong>, search <code>ccOverhead</code>, and install the entry from <strong>Anthropic Directory</strong>. <strong>No marketplace setup or terminal commands needed.</strong></p>
             <p><a class="text-link" href="https://claude.ai/customize/plugins/id/d9866436-5b36-4af8-83d9-7c066d390bdb%40anthropic-plugin-directory">Open the directory listing <span aria-hidden="true">↗</span></a></p>
             <p>Or add our GitHub marketplace with the commands alongside. Choose one source and enable only one copy.</p>
-            <p class="requirement">Requires Claude Code 2.1.288 or later.<br /><a href="https://github.com/shengyy/ccoverhead/blob/main/docs/status.md">Checked versions &amp; surfaces <span aria-hidden="true">↗</span></a></p>
+            <p class="requirement">Requires Claude Code 2.1.288 or later.</p>
           </div>
           <div class="install-commands">
             <h3 class="marketplace-heading">Alternative: our GitHub marketplace</h3>
@@ -165,19 +163,19 @@
         <section class="faq-section section-rule" aria-labelledby="faq-heading">
           <div><p class="eyebrow">A few useful answers</p><h2 id="faq-heading">Before you install.</h2></div>
           <div class="faq-answers">
-            <details><summary>Does the mod send data or use model tokens?</summary><p>No. It reads figures Claude Code already reports, without network or model requests, file access, or background processes. Session figures stay in memory; only the last quota reading is saved in Claude Code’s plugin store. <a href="https://github.com/shengyy/ccoverhead/blob/main/SECURITY.md">Privacy details.</a></p></details>
-            <details><summary>Where do the band and the pane appear?</summary><p>The band appears in the terminal and the Claude desktop app’s Code tab. The <code>/ccoverhead</code> pane targets every Claude Code surface, including VS Code and mobile. The latest pane and band additions have test and render coverage; live visual checks are pending. <a href="https://github.com/shengyy/ccoverhead/blob/main/docs/status.md">Verified surfaces and versions.</a></p></details>
+            <details><summary>Does the mod send data or use model tokens?</summary><p>No. It reads figures Claude Code already reports, without network or model requests, file access, or background processes. Session figures stay in memory; only the last quota reading is saved in Claude Code’s plugin store. <a href="https://github.com/shengyy/ccoverhead#privacy">Privacy details.</a></p></details>
+            <details><summary>Where do the band and the pane appear?</summary><p>The band appears in the terminal and the Claude desktop app’s Code tab. The <code>/ccoverhead</code> pane targets every Claude Code surface, including VS Code and mobile. The latest pane and band additions have test and render coverage; live visual checks are pending.</p></details>
             <details><summary>Why does the context sometimes have a ~?</summary><p>Before the first response, after <code>/clear</code>, or after compaction, <code>~</code> marks Claude Code’s local estimate. The next response replaces it with a reported total. If an estimate is unavailable, the band shows <code>--</code> instead of an old reading.</p></details>
             <details><summary>What about model-specific quota or gateway limits?</summary><p>When Claude Code reports a weekly window for the main model, the weekly group follows it, for example <code>7d fable</code>. A gateway’s <code>spend_limit</code> appears as <code>spend</code> and can exceed 100%. Both paths are covered by synthetic tests and have not yet been verified with live readings. Without them, the regular weekly window stays in use.</p></details>
             <details><summary>Are quota and cache readings cost estimates?</summary><p>Quota is a share used. The pane can estimate exhaustion at the window-average pace, marked as approximate. Cost is Claude Code’s API-price reference, not a subscription invoice. Cache warmth reflects the main conversation’s reported reads and writes; ccOverhead never pauses, compacts or changes a model for you.</p></details>
-            <details><summary>Does it work with a light theme?</summary><p>Text and desktop graphics have matching dark and light palettes. These are covered by offline tests and fictional previews; light themes have not been verified live. <a href="https://github.com/shengyy/ccoverhead/blob/main/docs/status.md">Current verification limits.</a></p></details>
+            <details><summary>Does it work with a light theme?</summary><p>Text and desktop graphics have matching dark and light palettes. These are covered by offline tests and fictional previews; light themes have not been verified live.</p></details>
           </div>
         </section>
       </main>
 
       <footer class="site-footer">
         <div class="footer-top"><a class="brand" href="./"><img src="assets/brand/logo.svg" alt="" width="28" height="28" /><span>ccOverhead</span></a><p>A small instrument for your Claude Code session.</p></div>
-        <div class="footer-links"><a href="https://github.com/shengyy/ccoverhead">Source</a><a href="https://github.com/shengyy/ccoverhead/issues">Issues</a><a href="https://github.com/shengyy/ccoverhead/blob/main/LICENSE">MIT license</a><a href="https://github.com/shengyy/ccoverhead/blob/main/README.zh-CN.md" lang="zh-CN">简体中文文档</a><span>Made by <a href="https://github.com/shengyy">shengyy</a></span></div>
+        <div class="footer-links"><a href="https://github.com/shengyy/ccoverhead">Source</a><a href="https://github.com/shengyy/ccoverhead/issues">Issues</a><a href="https://github.com/shengyy/ccoverhead/blob/main/LICENSE">MIT license</a><span>Made by <a href="https://github.com/shengyy">shengyy</a></span></div>
         <p class="independent-note">An independent open-source project. Not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC.</p>
       </footer>
     </div>
