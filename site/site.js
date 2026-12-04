@@ -1,4 +1,3 @@
-// Small, local enhancements. The page's content, version and images are present without JavaScript.
 const status = document.getElementById('copy-status')
 
 document.querySelectorAll('[data-copy-target], [data-copy-all]').forEach(button => {

@@ -2,10 +2,6 @@ name: Feature request
 description: Suggest something ccOverhead could show or do
 labels: [enhancement]
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Please check [PRODUCT.md](https://github.com/shengyy/ccoverhead/blob/main/PRODUCT.md) first, especially its non-goals.
   - type: textarea
     id: problem
     attributes:

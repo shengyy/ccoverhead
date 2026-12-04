@@ -1,9 +1,4 @@
-// Renders the README screenshots from the plugin's own formatting code with fictional figures, so they
-// always match the current design and never show anyone's session. Needs Google Chrome.
-//
-//   bun scripts/screenshot/render.ts
-//
-// Writes band, pane, cache-rewrite and subagent previews at 4x, trimmed to the scene. Needs ImageMagick too.
+// Chrome and ImageMagick render the fictional fixtures through the plugin formatter.
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -20,7 +15,6 @@ type Theme = 'dark' | 'light'
 const palette = (theme: Theme) => theme === 'light' ? { DIM: '#66645f', INK: '#262624' } : { DIM: '#8b8a85', INK: '#e8e6dc' }
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
-// Spans as the terminal draws them: block glyphs, a multi-coloured span (the sparkline) piece by piece.
 function spans(run: Span[], theme: Theme = 'dark'): string {
   const { DIM, INK } = palette(theme)
   return run
@@ -33,7 +27,6 @@ function spans(run: Span[], theme: Theme = 'dark'): string {
     .join('')
 }
 
-// The terminal draws one line of text.
 function terminal(theme: Theme = 'dark'): string {
   const { DIM } = palette(theme)
   const line = fit(band, 160)
@@ -49,7 +42,6 @@ function terminal(theme: Theme = 'dark'): string {
   )
 }
 
-// The /ccoverhead pane in a terminal: bold headings, a label column, the same spans as the band.
 function paneShot(): string {
   const { DIM, INK } = palette('dark')
   const rows = paneLines(pane)
@@ -66,7 +58,6 @@ function paneShot(): string {
   )
 }
 
-// The desktop draws in a proportional font: each group a row spaced by gap, the bar and sparkline as Svg.
 function desktop(input: BandInput = band, width = 160, detail?: string, theme: Theme = 'dark'): string {
   const { DIM, INK } = palette(theme)
   const groups = fit(input, width).filter(group => !detail || group[0]?.text === detail).map(
@@ -134,7 +125,6 @@ for (const [name, html, width, height] of [
     `file://${file}`,
   ])
   if (shot.exitCode !== 0) throw new Error(`Chrome failed on ${name}: ${shot.stderr.toString()}`)
-  // Crop to the scene and give it an even margin of the page colour.
   const png = join(OUT, `${name}.png`)
   const trim = Bun.spawnSync(['magick', png, '-trim', '+repage', '-bordercolor', name.endsWith('-light') ? '#eae9e5' : '#141413', '-border', String(16 * SCALE), '-strip', png])
   if (trim.exitCode !== 0) throw new Error(`ImageMagick failed on ${name}: ${trim.stderr.toString()}`)
