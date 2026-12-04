@@ -56,7 +56,7 @@
               <button type="button" id="desktop-tab" role="tab" aria-selected="true" aria-controls="band-preview" data-image="assets/screenshots/desktop.png?v={{assetRevision}}" data-alt="The desktop band: context 27%, recent growth, cache warm 38m, 5-hour quota 42%, weekly quota 63%" data-caption="Desktop · vector graphics in the Code tab">Desktop</button>
               <button type="button" id="terminal-tab" role="tab" aria-selected="false" aria-controls="band-preview" tabindex="-1" data-image="assets/screenshots/terminal.png?v={{assetRevision}}" data-alt="The same ccOverhead band as a single line of text in the terminal" data-caption="Terminal · one line, with block glyphs">Terminal</button>
             </div>
-            <span class="figure-note">Rendered from the mod · Fictional figures</span>
+            <span class="figure-note">Rendered from the plugin · Fictional figures</span>
           </div>
           <div id="band-preview" class="band-preview" role="tabpanel" aria-labelledby="desktop-tab" tabindex="0">
             <img id="band-image" src="assets/screenshots/desktop.png?v={{assetRevision}}" width="3408" height="558" alt="The desktop band: context 27%, recent growth, cache warm 38m, 5-hour quota 42%, weekly quota 63%" fetchpriority="high" />
@@ -163,7 +163,7 @@
         <section class="faq-section section-rule" aria-labelledby="faq-heading">
           <div><p class="eyebrow">A few useful answers</p><h2 id="faq-heading">Before you install.</h2></div>
           <div class="faq-answers">
-            <details><summary>Does the mod send data or use model tokens?</summary><p>No. It reads figures Claude Code already reports, without network or model requests, file access, or background processes. Session figures stay in memory; only the last quota reading is saved in Claude Code’s plugin store. <a href="https://github.com/shengyy/ccoverhead#privacy">Privacy details.</a></p></details>
+            <details><summary>Does the plugin send data or use model tokens?</summary><p>No. It reads figures Claude Code already reports, without network or model requests, file access, or background processes. Session figures stay in memory; only the last quota reading is saved in Claude Code’s plugin store. <a href="https://github.com/shengyy/ccoverhead#privacy">Privacy details.</a></p></details>
             <details><summary>Where do the band and the pane appear?</summary><p>The band appears in the terminal and the Claude desktop app’s Code tab. The <code>/ccoverhead</code> pane targets every Claude Code surface, including VS Code and mobile. The latest pane and band additions have test and render coverage; live visual checks are pending.</p></details>
             <details><summary>Why does the context sometimes have a ~?</summary><p>Before the first response, after <code>/clear</code>, or after compaction, <code>~</code> marks Claude Code’s local estimate. The next response replaces it with a reported total. If an estimate is unavailable, the band shows <code>--</code> instead of an old reading.</p></details>
             <details><summary>What about model-specific quota or gateway limits?</summary><p>When Claude Code reports a weekly window for the main model, the weekly group follows it, for example <code>7d fable</code>. A gateway’s <code>spend_limit</code> appears as <code>spend</code> and can exceed 100%. Both paths are covered by synthetic tests and have not yet been verified with live readings. Without them, the regular weekly window stays in use.</p></details>

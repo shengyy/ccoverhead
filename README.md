@@ -10,7 +10,7 @@ fills the window and how many tokens remain before auto-compaction. The pane als
 
 ## Install
 
-Requires Claude Code 2.1.288 or later with mod support. Enable one copy.
+Requires Claude Code 2.1.288 or later. Enable one copy.
 
 - **Anthropic Directory** — In Claude desktop, open **Settings → Plugins → Discover**, search for
   **ccOverhead**, and install the entry from Anthropic Directory. Use the same entry to manage it.
@@ -33,7 +33,7 @@ To update a marketplace install, run `/plugin marketplace update ccoverhead`, th
 | `ctx` | Used tokens and percentage of the effective context window. With `/autocompact 400k`, 320k reads as 80%. Before the first response, `~` marks Claude Code’s local estimate and `--` means it has no estimate yet. |
 | Growth bars and `↑` | Up to seven changes in end-of-turn context since compaction. Bar height compares recent changes, color shows each change’s share of the window, and `↑` gives the latest increase. |
 | `cache` | `warm 38m` estimates the time left on the main prompt cache. The lifetime comes from session evidence when available and otherwise from plan limits. `cold` means the prefix may need rebuilding. `rewrote` shows how many tokens a request wrote when it reused little of the previous prefix. |
-| `5h`, `7d`, `spend` | Percentage of the reported quota **used**. `↻` counts down to reset. A dim reading came from an earlier session. A gateway can report a spend limit. On a Fable-enabled Max account, Claude Code 2.1.322 exposed only the all-models week to mods. |
+| `5h`, `7d`, `spend` | Percentage of the reported quota **used**. `↻` counts down to reset. A dim reading came from an earlier session. A gateway can report a spend limit. On a Fable-enabled Max account, Claude Code 2.1.322 exposed only the all-models week to plugins. |
 | `agent` | One spinner per running agent, up to three with `+N` for the rest. When viewing an agent’s transcript, its last observed input and growth take the place of the main context figures. |
 | `cost` | Claude Code’s session cost at API prices, with the latest turn’s increase in parentheses. On a subscription this is a usage reference. |
 
