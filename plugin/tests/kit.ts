@@ -3,6 +3,7 @@
 import { expect, mock } from 'claude-code/testing'
 import type { MountTarget, Mounted } from 'claude-code/testing'
 import type {
+  AgentInfo,
   SessionContextBreakdown,
   SessionContextUsage,
   SessionMeasureInput,
@@ -21,14 +22,23 @@ export const WINDOW = 1_000_000
 export const SURFACES = ['terminal', 'desktop'] as const
 export type Surface = (typeof SURFACES)[number]
 
+export function listedAgent(id: string, fields: Partial<Pick<AgentInfo, 'type' | 'description' | 'status'>> = {}) {
+  return {
+    id, type: 'Explore', description: 'fictional', status: 'running' as const,
+    kind: 'local_agent' as const, taskStatus: 'running' as const, label: id, startTime: NOW,
+    cwd: '/work', tokenCount: 0, tokenSamples: [], hasRow: true,
+    ...fields,
+  }
+}
+
 export const session = (surface: Surface): SessionStartInput => ({ surface, isInteractive: true, cwd: '/work' })
 
-// The band as the engine asks for it: rows to spare, so nothing scrolls.
+const promptFlags = { hasSurvey: false, isWorking: false, isCollapsed: false }
 export const band = <P extends Surface>(surface: P, bodyColumns = 160): MountTarget<P, 'AbovePrompt'> => ({
   plugin: 'ccoverhead',
   surface,
   component: 'AbovePrompt',
-  props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns, scroll: { offset: 0, bodyRows: 9 }, view: {} },
+  props: { ...promptFlags, maxRows: 10, bodyColumns, scroll: { offset: 0, bodyRows: 9 }, view: {} },
 })
 
 export const fill = (tokens: number, percent = Math.round(tokens / 10_000)): SessionContextUsage => ({ tokens, window: WINDOW, percent })

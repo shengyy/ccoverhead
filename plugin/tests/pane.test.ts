@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { MountTarget } from 'claude-code/testing'
 import type { PaneOpenArgs, RenderSurface, SessionStartInput } from 'claude-code'
 
-import { mockHost, BREAKDOWN, MIN, NOW, STEP, TIER_HEX, cached, fill, iso, measured, usage } from './kit'
+import { mockHost, BREAKDOWN, MIN, NOW, STEP, TIER_HEX, cached, fill, iso, measured, usage, listedAgent } from './kit'
 
 // The pane is raised on every surface, unlike the band.
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
@@ -114,7 +114,7 @@ describe('the /ccoverhead pane', () => {
     test(`lists the subagents and the one on screen (${surface})`, async ($, on) => {
       on('session.start', ($, e) => ({ cwd: e.cwd }))
       on('session.measure', ($, e) => ({ changed: e.changed }))
-      on('agent.list', () => ({ value: [{ id: 'a1', type: 'Explore', description: 'Trace cache refresh behavior', status: 'running' }] }))
+      on('agent.list', () => ({ value: [listedAgent('a1', { description: 'Trace cache refresh behavior' })] }))
       mockHost(on)
       on('session.usage', () => ({ value: usage(40_000, [], false) }))
       on('turn.step', async function* () {
@@ -174,7 +174,7 @@ describe('the /ccoverhead pane', () => {
       on('session.start', ($, e) => ({ cwd: e.cwd }))
       on('session.measure', ($, e) => ({ changed: e.changed }))
       // The list does not have the agent at its first request.
-      on('agent.list', () => ({ value: listed ? [{ id: 'a1', type: 'Explore', description: 'fictional', status: 'running' as const }] : [] }))
+      on('agent.list', () => ({ value: listed ? [listedAgent('a1')] : [] }))
       mockHost(on)
       on('session.usage', () => ({ value: usage(40_000, [], false) }))
       let read = 0

@@ -3,7 +3,7 @@ import type { ClassicResultOf, SessionRateLimit } from 'claude-code'
 
 import { gainTier, modelFamily, pctTier, weeklyWindow } from '../hooks/format'
 import { addAgentStep } from '../hooks/track'
-import { mockHost, BREAKDOWN, MIN, NOW, STEP, SURFACES, TIER_HEX, band, cached, fill, graphic, iso, measured, session, tiers, usage } from './kit'
+import { mockHost, BREAKDOWN, MIN, NOW, STEP, SURFACES, TIER_HEX, band, cached, fill, graphic, iso, measured, session, tiers, usage, listedAgent } from './kit'
 
 test('the weekly window follows the main model when one is named after it (not verified against a real window)', () => {
   expect(['claude-fable-5-1', 'claude-opus-5-5', 'claude-haiku-4-5-20251001', 'some-other-model', null].map(modelFamily)).toEqual(['fable', 'opus', 'haiku', undefined, undefined])
@@ -549,8 +549,8 @@ describe('ccoverhead', () => {
       on('session.model', () => ({ value: 'claude-opus-5-5' }))
       on('agent.list', () => ({
         value: [
-          { id: 'a1', type: 'Explore', description: 'fictional', status: 'running' },
-          { id: 'a2', type: 'general-purpose', description: 'fictional', status: 'running' },
+          listedAgent('a1'),
+          listedAgent('a2', { type: 'general-purpose' }),
         ],
       }))
       on('turn.step', async function* () {
@@ -629,7 +629,7 @@ describe('ccoverhead', () => {
       on('session.measure', ($, e) => ({ changed: e.changed }))
       on('session.model', () => ({ value: current }))
       on('classic.PostModelSwitch', () => ({}))
-      on('agent.list', () => ({ value: [{ id: 'a1', type: 'Explore', description: 'fictional', status: 'running' }] }))
+      on('agent.list', () => ({ value: [listedAgent('a1')] }))
       mockHost(on)
       on('session.usage', () => ({ value: usage(40_000, [], false) }))
       on('turn.step', async function* () {
