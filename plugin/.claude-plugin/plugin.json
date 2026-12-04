@@ -7,6 +7,6 @@
   "homepage": "https://github.com/shengyy/ccoverhead",
   "repository": "https://github.com/shengyy/ccoverhead",
   "license": "MIT",
-  "keywords": ["mod", "status", "context", "quota", "prompt-cache", "tokens"],
+  "keywords": ["plugin", "status", "context", "quota", "prompt-cache", "tokens"],
   "types": "./types/index.d.ts"
 }
