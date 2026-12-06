@@ -24,7 +24,7 @@ jobs:
         run: sh scripts/check-markdown.sh
       - name: Install Claude Code
         run: |
-          curl -fsSL https://claude.ai/install.sh | bash
+          curl -fsSL https://claude.ai/install.sh | bash -s stable
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Validate the marketplace and the plugin
         run: |
